@@ -19,6 +19,22 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime, parsedate_to_datetime
 
+# Integrasi opsional PostgreSQL / Supabase (aktif otomatis jika DATABASE_URL diset)
+try:
+    from pg_storage import (
+        init_pg_db,
+        article_exists_pg,
+        insert_article_pg,
+        count_articles_pg,
+        generate_sharded_sitemaps_pg,
+        close_pool as close_pg_pool,
+    )
+    _PG_AVAILABLE = True
+except Exception:
+    _PG_AVAILABLE = False
+
+USE_POSTGRES = bool(os.environ.get("DATABASE_URL", "").strip()) and _PG_AVAILABLE
+
 # --- KONFIGURASI PATH, TIMEZONE & DOMAIN OTOMATIS ---
 DB_PATH = "database.sqlite"
 RSS_FILE = "rss_list.txt"
@@ -1032,7 +1048,9 @@ def process_single_feed(feed_url, kw_bundle=None, shared_titles=None, shared_has
             if not link or not is_valid_http_url(link):
                 continue
 
-            if shared_links is not None:
+            if USE_POSTGRES:
+                exists = article_exists_pg(link)
+            elif shared_links is not None:
                 with DB_LOCK:
                     exists = link in shared_links
             else:
@@ -1103,28 +1121,57 @@ def process_single_feed(feed_url, kw_bundle=None, shared_titles=None, shared_has
             </div>
             {ADSTERRA_CODE}
             """
-            with DB_LOCK:
-                conn = sqlite3.connect(DB_PATH, timeout=30)
-                cursor = conn.cursor()
+            if USE_POSTGRES:
                 try:
-                    cursor.execute(
-                        "INSERT INTO artikel (link, judul, konten, gambar, tanggal_publish, tanggal_update) VALUES (?, ?, ?, ?, ?, ?)",
-                        (link, judul, konten_lengkap, image_url, tanggal_iso, tanggal_update)
+                    _, _wc, _ = calculate_read_time(konten_lengkap)
+                    new_id = insert_article_pg(
+                        link=link,
+                        judul=judul,
+                        konten=konten_lengkap,
+                        gambar=image_url,
+                        category=detect_category(judul),
+                        source_name=extract_source_domain(link),
+                        content_hash=content_hash,
+                        word_count=_wc,
+                        tanggal_publish=parse_to_utc(tanggal_iso),
+                        tanggal_update=parse_to_utc(tanggal_update),
                     )
-                    conn.commit()
-                    baru += 1
-                    if shared_links is not None:
-                        shared_links.add(link)
-                    if shared_titles is not None:
-                        shared_titles.append(judul)
-                    if shared_hashes is not None and content_hash:
-                        shared_hashes.add(content_hash)
-                except sqlite3.IntegrityError:
-                    duplikat += 1
+                    if new_id is not None:
+                        baru += 1
+                        with DB_LOCK:
+                            if shared_links is not None:
+                                shared_links.add(link)
+                            if shared_titles is not None:
+                                shared_titles.append(judul)
+                            if shared_hashes is not None and content_hash:
+                                shared_hashes.add(content_hash)
+                    else:
+                        duplikat += 1
                 except Exception:
                     pass
-                finally:
-                    conn.close()
+            else:
+                with DB_LOCK:
+                    conn = sqlite3.connect(DB_PATH, timeout=30)
+                    cursor = conn.cursor()
+                    try:
+                        cursor.execute(
+                            "INSERT INTO artikel (link, judul, konten, gambar, tanggal_publish, tanggal_update) VALUES (?, ?, ?, ?, ?, ?)",
+                            (link, judul, konten_lengkap, image_url, tanggal_iso, tanggal_update)
+                        )
+                        conn.commit()
+                        baru += 1
+                        if shared_links is not None:
+                            shared_links.add(link)
+                        if shared_titles is not None:
+                            shared_titles.append(judul)
+                        if shared_hashes is not None and content_hash:
+                            shared_hashes.add(content_hash)
+                    except sqlite3.IntegrityError:
+                        duplikat += 1
+                    except Exception:
+                        pass
+                    finally:
+                        conn.close()
     except Exception:
         pass
     return baru, duplikat
@@ -5816,7 +5863,12 @@ def scrape_massive_rss(batch_size=DEFAULT_BATCH_SIZE):
         print(f"[ERROR] File {RSS_FILE} tidak ditemukan!")
         return
 
-    init_db()
+    if USE_POSTGRES:
+        print("[*] Mode Penyimpanan       : PostgreSQL / Supabase (skala 1.000.000+ artikel)")
+        init_pg_db()
+    else:
+        print("[*] Mode Penyimpanan       : SQLite Lokal (fallback karena DATABASE_URL kosong / pg_storage belum tersedia)")
+        init_db()
     loaded = load_keywords(KEYWORDS_FILE)
     if isinstance(loaded, tuple) and len(loaded) == 2 and isinstance(loaded[1], int):
         (_, kw_bundle), total_kw = loaded
@@ -5844,14 +5896,19 @@ def scrape_massive_rss(batch_size=DEFAULT_BATCH_SIZE):
     reset_checkpoint_if_completed(total_clean_rss)
     batch_urls, start_idx, end_idx = get_rss_batch(all_rss_urls, batch_size=batch_size)
 
-    conn = sqlite3.connect(DB_PATH, timeout=30)
-    cur = conn.cursor()
-    cur.execute("SELECT judul, konten FROM artikel ORDER BY id DESC LIMIT 1000")
-    recent_rows = cur.fetchall()
-    shared_titles = [r[0] for r in recent_rows]
-    shared_hashes = {compute_content_hash(r[1]) for r in recent_rows if r[1]}
-    conn.close()
-    shared_links = load_existing_links_set(DB_PATH)
+    if USE_POSTGRES:
+        shared_titles = []
+        shared_hashes = set()
+        shared_links = set()
+    else:
+        conn = sqlite3.connect(DB_PATH, timeout=30)
+        cur = conn.cursor()
+        cur.execute("SELECT judul, konten FROM artikel ORDER BY id DESC LIMIT 1000")
+        recent_rows = cur.fetchall()
+        shared_titles = [r[0] for r in recent_rows]
+        shared_hashes = {compute_content_hash(r[1]) for r in recent_rows if r[1]}
+        conn.close()
+        shared_links = load_existing_links_set(DB_PATH)
 
     print(f"[*] Target Domain Otomatis : {BASE_URL}")
     age_label = f"Maks {MAX_ARTICLE_AGE_HOURS} jam" if MAX_ARTICLE_AGE_HOURS > 0 else "Tanpa batas jam (semua)"
@@ -5905,6 +5962,25 @@ def scrape_massive_rss(batch_size=DEFAULT_BATCH_SIZE):
     print(f" - Artikel Baru  : {total_baru}")
     print(f" - Duplikat/Eksis: {total_duplikat}")
     print("=" * 45)
+
+    if USE_POSTGRES:
+        total_pg = count_articles_pg()
+        print(f"\n[*] Total artikel di PostgreSQL/Supabase: {total_pg}")
+        shard_info = generate_sharded_sitemaps_pg(output_dir="sitemaps", base_url=BASE_URL)
+        print(f"✅ Sharded Sitemap Index dibuat: {shard_info}")
+        close_pg_pool()
+        write_github_step_summary(
+            f"## Portal Build Summary (PostgreSQL/Supabase)\n"
+            f"- **Batch RSS**: {start_idx + 1}-{actual_end_idx} / {total_clean_rss} ({progress_pct}%)\n"
+            f"- **Artikel Baru**: {total_baru}\n"
+            f"- **Duplikat/Eksis**: {total_duplikat}\n"
+            f"- **Total Artikel DB**: {total_pg}\n"
+            f"- **Sitemap Shards**: {shard_info['total_shards']} file (50.000 URL/file)\n"
+        )
+        print("\n" + "=" * 45)
+        print("[SELESAI] Sinkronisasi ke PostgreSQL/Supabase selesai!")
+        print("=" * 45)
+        return
 
     purged_dups = purge_duplicate_articles_in_db(DB_PATH)
     if purged_dups:
