@@ -26,7 +26,7 @@ KEYWORDS_FILE = "keywords.txt"
 OUTPUT_DIR = "."
 ARTIKEL_DIR = "artikel"
 ITEMS_PER_PAGE = 200
-MAX_DB_ARTICLES = 30000
+MAX_DB_ARTICLES = int(os.environ.get("MAX_DB_ARTICLES", "50000"))
 DEFAULT_BATCH_SIZE = int(os.environ.get("BATCH_SIZE", "500"))
 MAX_RUNTIME_MINUTES = int(os.environ.get("MAX_RUNTIME_MINUTES", "320"))
 SCRAPE_RESERVE_MINUTES = int(os.environ.get("SCRAPE_RESERVE_MINUTES", "20"))
@@ -739,7 +739,7 @@ def init_db():
     conn.close()
 
 
-def enforce_sqlite_size_limit(db_path=DB_PATH, max_mb=45):
+def enforce_sqlite_size_limit(db_path=DB_PATH, max_mb=95):
     """Memastikan ukuran file SQLite tetap di bawah max_mb (default 45 MB) agar aman untuk git push GitHub."""
     if not os.path.exists(db_path):
         return 0
@@ -778,7 +778,7 @@ def export_backend_reports(total_baru, total_duplikat):
         if os.path.exists(backup_path):
             os.remove(backup_path)
 
-        db_bytes = enforce_sqlite_size_limit(DB_PATH, max_mb=45)
+        db_bytes = enforce_sqlite_size_limit(DB_PATH, max_mb=95)
 
         report = {
             "lastBuild": format_iso_local(now_local()),
@@ -1130,10 +1130,14 @@ def process_single_feed(feed_url, kw_bundle=None, shared_titles=None, shared_has
     return baru, duplikat
 
 
-def generate_standalone_article_pages(rows, related_index=None):
+def generate_standalone_article_pages(rows, related_index=None, force_rebuild=None):
     artikel_path_dir = os.path.join(OUTPUT_DIR, ARTIKEL_DIR)
     os.makedirs(artikel_path_dir, exist_ok=True)
+    if force_rebuild is None:
+        force_rebuild = os.environ.get("FORCE_REBUILD_HTML", "0").strip() == "1"
     generated_urls = []
+    created_count = 0
+    skipped_count = 0
     if related_index is None:
         related_index = build_related_index(rows)
 
@@ -1144,6 +1148,9 @@ def generate_standalone_article_pages(rows, related_index=None):
         file_path = os.path.join(artikel_path_dir, slug_filename)
         abs_url = get_article_abs_url(judul, artikel_id)
         generated_urls.append(abs_url)
+        if not force_rebuild and os.path.exists(file_path) and os.path.getsize(file_path) > 0:
+            skipped_count += 1
+            continue
 
         safe_title = str(judul).replace('"', '&quot;')
         soup_desc = BeautifulSoup(konten, 'html.parser')
@@ -1362,8 +1369,9 @@ def generate_standalone_article_pages(rows, related_index=None):
 
         with open(file_path, "w", encoding="utf-8") as f:
             f.write(html_single)
+        created_count += 1
 
-    print(f"✅ Halaman Artikel Tunggal: {len(generated_urls)} file HTML dibuat di folder /{ARTIKEL_DIR}/")
+    print(f"✅ Halaman Artikel Tunggal: {created_count} baru dibuat, {skipped_count} lama dilewati (total {len(generated_urls)} URL di /{ARTIKEL_DIR}/)")
     return generated_urls
 
 
