@@ -1,21 +1,22 @@
 {
-  "generated_at": "2026-12-28T05:22:03+07:00",
-  "total_articles": 12096,
+  "generated_at": "2026-12-28T12:11:59+07:00",
+  "total_articles": 12086,
   "by_category": {
-    "General": 11758,
-    "Gadgets": 160,
+    "General": 11747,
+    "Gadgets": 159,
     "Hardware & Chips": 55,
-    "Business & Policy": 77,
+    "Business & Policy": 79,
     "AI & Tech": 33,
     "EV & Auto": 13
   },
   "top_sources": {
-    "Co": 286,
-    "Com": 191,
+    "Co": 283,
+    "Com": 192,
     "Eater": 97,
-    "Tastingtable": 27,
-    "Pizzatoday": 19,
+    "Tastingtable": 37,
+    "Pizzatoday": 17,
     "Org": 17,
+    "Budgetsavvydiva": 16,
     "Nypost": 16,
     "Orwhateveryoudo": 16,
     "7x7": 15,
@@ -23,7 +24,6 @@
     "Mindbodygreen": 15,
     "Healthygreenkitchen": 15,
     "Kathysvegankitchen": 15,
-    "Girlcarnivore": 15,
-    "Uncorkbc": 15
+    "Girlcarnivore": 15
   }
 }
