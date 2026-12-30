@@ -1,29 +1,29 @@
 {
-  "generated_at": "2026-12-30T06:31:24+07:00",
-  "total_articles": 12396,
+  "generated_at": "2026-12-30T12:21:46+07:00",
+  "total_articles": 12328,
   "by_category": {
-    "General": 12052,
+    "General": 11990,
     "Hardware & Chips": 59,
-    "Business & Policy": 82,
-    "AI & Tech": 35,
+    "Business & Policy": 77,
+    "AI & Tech": 34,
     "EV & Auto": 14,
     "Gadgets": 154
   },
   "top_sources": {
     "Co": 288,
-    "Com": 194,
-    "Eater": 102,
-    "Tastingtable": 69,
+    "Com": 196,
+    "Eater": 100,
+    "Tastingtable": 76,
     "Substack": 28,
-    "Lightspeedhq": 26,
-    "Thepioneerwoman": 24,
     "Pizzatoday": 22,
     "Nypost": 19,
     "Budgetsavvydiva": 18,
-    "Insidehook": 18,
     "Vegnews": 18,
-    "Mindbodygreen": 18,
-    "Food-safety": 18,
-    "Org": 17
+    "Miakouppa": 17,
+    "Girlcarnivore": 17,
+    "Org": 17,
+    "Restaurantnewsrelease": 16,
+    "Thehonoursystem": 16,
+    "Orwhateveryoudo": 16
   }
 }
