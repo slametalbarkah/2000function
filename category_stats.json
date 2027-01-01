@@ -1,29 +1,29 @@
 {
-  "generated_at": "2027-01-01T21:58:56+07:00",
-  "total_articles": 11973,
+  "generated_at": "2027-01-02T06:42:35+07:00",
+  "total_articles": 12229,
   "by_category": {
-    "General": 11645,
-    "Gadgets": 153,
-    "Business & Policy": 68,
-    "AI & Tech": 33,
+    "General": 11889,
+    "Gadgets": 155,
+    "Business & Policy": 78,
+    "AI & Tech": 34,
     "EV & Auto": 15,
-    "Hardware & Chips": 59
+    "Hardware & Chips": 58
   },
   "top_sources": {
     "Co": 285,
     "Com": 190,
-    "Eater": 100,
+    "Eater": 98,
     "Tastingtable": 46,
-    "Pizzatoday": 21,
-    "Curativemushrooms": 20,
-    "Nypost": 19,
+    "Lightspeedhq": 19,
+    "Pizzatoday": 19,
     "Girlcarnivore": 18,
+    "Mindbodygreen": 17,
+    "Lowcarbafrica": 17,
     "Healthygreenkitchen": 17,
-    "Vegkitchen": 17,
     "Org": 17,
     "Insidehook": 16,
+    "Curativemushrooms": 16,
     "Beersmith": 16,
-    "Simplystacie": 16,
-    "Kathysvegankitchen": 16
+    "Simplystacie": 16
   }
 }
